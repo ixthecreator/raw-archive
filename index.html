@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>原始档案</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141416">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #141416;
+    --ink: #d6d2c8;
+    --faint: #6b6862;
+    --fainter: #3a3936;
+    --accent: #b8b2a4;
+    --card: #1b1b1e;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f2ec;
+      --ink: #2c2a26;
+      --faint: #8f8a80;
+      --fainter: #d8d4ca;
+      --accent: #5a564c;
+      --card: #ecead9;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    overflow: hidden;
+  }
+  .view {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .hidden { display: none; }
+
+  /* ---------- 采集页 ---------- */
+  #capture header {
+    padding: 18px 22px 6px;
+    font-size: 12px;
+    letter-spacing: .35em;
+    color: var(--faint);
+    user-select: none;
+  }
+  #entry {
+    flex: 1;
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    color: var(--ink);
+    caret-color: var(--accent);
+    font-family: inherit;
+    font-size: 17px;
+    line-height: 1.9;
+    padding: 14px 22px;
+  }
+  #entry::placeholder { color: var(--fainter); }
+  #capture footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 22px 18px;
+    user-select: none;
+  }
+  #saveBtn {
+    border: 1px solid var(--fainter);
+    background: transparent;
+    color: var(--faint);
+    font-family: inherit;
+    font-size: 14px;
+    letter-spacing: .3em;
+    text-indent: .3em;
+    padding: 9px 20px;
+    border-radius: 999px;
+    transition: color .25s, border-color .25s;
+  }
+  #saveBtn.ready { color: var(--ink); border-color: var(--faint); }
+  #mineDot {
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--fainter);
+    font-size: 20px;
+    touch-action: none;
+    cursor: pointer;
+  }
+  #mineDot .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--fainter);
+    transition: transform 1.2s ease, background 1.2s ease;
+  }
+  #mineDot.holding .dot { transform: scale(2.6); background: var(--faint); }
+  #hint {
+    position: absolute;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    left: 50%; transform: translateX(-50%);
+    font-size: 12px; color: var(--faint);
+    letter-spacing: .1em;
+    opacity: 0; pointer-events: none;
+    transition: opacity .6s;
+    white-space: nowrap;
+  }
+  #hint.show { opacity: 1; }
+  #toast {
+    position: absolute;
+    top: calc(20px + env(safe-area-inset-top));
+    left: 50%; transform: translateX(-50%);
+    font-size: 13px; color: var(--faint);
+    letter-spacing: .25em; text-indent: .25em;
+    opacity: 0; pointer-events: none;
+    transition: opacity .5s;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ---------- 矿井页 ---------- */
+  #mine { overflow: hidden; }
+  #mine header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 18px 22px 12px;
+    user-select: none;
+  }
+  #mine header h1 { font-size: 12px; font-weight: normal; letter-spacing: .35em; color: var(--faint); }
+  #mine header .meta { font-size: 12px; color: var(--fainter); letter-spacing: .1em; }
+  #backBtn {
+    border: none; background: transparent;
+    color: var(--faint); font-family: inherit; font-size: 13px;
+    letter-spacing: .2em; padding: 6px 0;
+    cursor: pointer;
+  }
+  #list {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 22px 40px;
+  }
+  .dateLabel {
+    margin: 28px 0 4px;
+    font-size: 12px;
+    color: var(--faint);
+    letter-spacing: .15em;
+  }
+  .item {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--fainter);
+  }
+  .item .time { font-size: 11px; color: var(--faint); letter-spacing: .15em; margin-bottom: 6px; }
+  .item .text {
+    font-size: 15.5px;
+    line-height: 1.9;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .empty {
+    margin-top: 40vh;
+    text-align: center;
+    color: var(--fainter);
+    font-size: 13px;
+    letter-spacing: .2em;
+  }
+</style>
+</head>
+<body>
+
+<div id="capture" class="view">
+  <header>原 始 档 案</header>
+  <textarea id="entry" placeholder="此刻……" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+  <footer>
+    <div id="mineDot" title=""><div class="dot"></div></div>
+    <button id="saveBtn">存 入</button>
+  </footer>
+  <div id="hint">长按左下的圆点,可以下到矿井</div>
+  <div id="toast">已存入</div>
+</div>
+
+<div id="mine" class="view hidden">
+  <header>
+    <button id="backBtn">‹ 返回</button>
+    <h1>矿 井</h1>
+    <span class="meta" id="count"></span>
+  </header>
+  <div id="list"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 存储:IndexedDB,失败时退回 localStorage ---------- */
+  var DB_NAME = 'raw-archive', STORE = 'entries', db = null, useLS = false;
+
+  function openDB() {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { useLS = true; return resolve(); }
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function (e) {
+        e.target.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      };
+      req.onsuccess = function (e) { db = e.target.result; resolve(); };
+      req.onerror = function () { useLS = true; resolve(); };
+    });
+  }
+
+  function lsRead() {
+    try { return JSON.parse(localStorage.getItem(DB_NAME) || '[]'); }
+    catch (e) { return []; }
+  }
+
+  function addEntry(text) {
+    var rec = { ts: Date.now(), text: text };
+    return new Promise(function (resolve, reject) {
+      if (useLS) {
+        var arr = lsRead(); arr.push(rec);
+        localStorage.setItem(DB_NAME, JSON.stringify(arr));
+        return resolve();
+      }
+      var tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).add(rec);
+      tx.oncomplete = resolve;
+      tx.onerror = function () { reject(tx.error); };
+    });
+  }
+
+  function getAll() {
+    return new Promise(function (resolve) {
+      if (useLS) return resolve(lsRead());
+      var req = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+      req.onsuccess = function () { resolve(req.result || []); };
+      req.onerror = function () { resolve([]); };
+    });
+  }
+
+  /* ---------- 采集 ---------- */
+  var entry = document.getElementById('entry');
+  var saveBtn = document.getElementById('saveBtn');
+  var toast = document.getElementById('toast');
+  var toastTimer = null;
+
+  entry.addEventListener('input', function () {
+    saveBtn.classList.toggle('ready', entry.value.trim().length > 0);
+  });
+
+  saveBtn.addEventListener('click', function () {
+    var text = entry.value;
+    if (!text.trim()) return;
+    addEntry(text).then(function () {
+      entry.value = '';
+      saveBtn.classList.remove('ready');
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1600);
+    }).catch(function () {
+      alert('存入失败——请把这段文字先复制到别处,再重试。');
+    });
+  });
+
+  /* ---------- 长按进入矿井 ---------- */
+  var mineDot = document.getElementById('mineDot');
+  var captureView = document.getElementById('capture');
+  var mineView = document.getElementById('mine');
+  var list = document.getElementById('list');
+  var count = document.getElementById('count');
+  var holdTimer = null;
+
+  function startHold(e) {
+    e.preventDefault();
+    mineDot.classList.add('holding');
+    holdTimer = setTimeout(openMine, 1200);
+  }
+  function cancelHold() {
+    mineDot.classList.remove('holding');
+    clearTimeout(holdTimer);
+  }
+  mineDot.addEventListener('pointerdown', startHold);
+  mineDot.addEventListener('pointerup', cancelHold);
+  mineDot.addEventListener('pointerleave', cancelHold);
+  mineDot.addEventListener('pointercancel', cancelHold);
+
+  var WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function openMine() {
+    cancelHold();
+    getAll().then(function (rows) {
+      rows.sort(function (a, b) { return b.ts - a.ts; });
+      list.innerHTML = '';
+      count.textContent = rows.length ? rows.length + ' 条 · 只读' : '只读';
+      if (!rows.length) {
+        var em = document.createElement('div');
+        em.className = 'empty';
+        em.textContent = '矿井还是空的';
+        list.appendChild(em);
+      }
+      var lastDate = '';
+      rows.forEach(function (r) {
+        var d = new Date(r.ts);
+        var dateStr = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · 星期' + WEEKDAYS[d.getDay()];
+        if (dateStr !== lastDate) {
+          lastDate = dateStr;
+          var lab = document.createElement('div');
+          lab.className = 'dateLabel';
+          lab.textContent = dateStr;
+          list.appendChild(lab);
+        }
+        var item = document.createElement('div');
+        item.className = 'item';
+        var time = document.createElement('div');
+        time.className = 'time';
+        time.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+        var text = document.createElement('div');
+        text.className = 'text';
+        text.textContent = r.text;
+        item.appendChild(time);
+        item.appendChild(text);
+        list.appendChild(item);
+      });
+      captureView.classList.add('hidden');
+      mineView.classList.remove('hidden');
+      list.scrollTop = 0;
+    });
+  }
+
+  document.getElementById('backBtn').addEventListener('click', function () {
+    mineView.classList.add('hidden');
+    captureView.classList.remove('hidden');
+  });
+
+  /* ---------- 首次提示 ---------- */
+  var hint = document.getElementById('hint');
+  function maybeHint() {
+    try {
+      if (localStorage.getItem('raw-archive-hinted')) return;
+      localStorage.setItem('raw-archive-hinted', '1');
+      setTimeout(function () { hint.classList.add('show'); }, 900);
+      setTimeout(function () { hint.classList.remove('show'); }, 6500);
+    } catch (e) { /* 无痕模式等,忽略 */ }
+  }
+
+  /* ---------- 启动 ---------- */
+  openDB().then(maybeHint);
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
